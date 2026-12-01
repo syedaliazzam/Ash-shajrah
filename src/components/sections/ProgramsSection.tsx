@@ -60,6 +60,7 @@ export function ProgramsSection() {
     ...(t.programs.monthlyPlan2 ? [{ ...t.programs.monthlyPlan2 }] : []),
     ...(t.programs.monthlyPlan3 ? [{ ...t.programs.monthlyPlan3 }] : []),
     ...(t.programs.monthlyPlan4 ? [{ ...t.programs.monthlyPlan4 }] : []),
+    ...(t.programs.monthlyPlan5 ? [{ ...t.programs.monthlyPlan5 }] : []),
   ];
 
   return (

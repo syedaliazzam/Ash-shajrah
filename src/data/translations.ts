@@ -142,6 +142,12 @@ export const translations = {
         body: "The November 2026 learning plan provides a structured overview of educational goals, key learning milestones, study activities, and progress tracking. It is designed to support consistent learning, skill development, knowledge building, and measurable academic progress throughout the month.",
         image: "/images/ourprograms/november.jpeg",
         buttonLabel: "View Monthly Plan",
+      },
+      monthlyPlan5: {
+        title: "Monthly Plan for December 2026",
+        body: "The December 2026 learning plan provides a structured overview of educational goals, key learning milestones, study activities, and progress tracking. It is designed to support consistent learning, skill development, knowledge building, and measurable academic progress throughout the month.",
+        image: "/images/ourprograms/december.jpeg",
+        buttonLabel: "View Monthly Plan",
       }
     },
     curriculumTable: {
@@ -640,6 +646,12 @@ export const translations = {
         title: "نومبر 2026 کا ماہانہ منصوبہ",
         body: "نومبر 2026 کا تعلیمی ماہانہ منصوبہ تعلیمی اہداف، اہم تعلیمی سنگ میل، مطالعہ کی سرگرمیاں اور پیش رفت کے جائزے کا منظم خلاصہ فراہم کرتا ہے۔ یہ منصوبہ مسلسل سیکھنے، مہارتوں کی نشوونما، علم کی ترقی اور ماہ کے دوران قابلِ پیمائش تعلیمی پیش رفت کو مضبوط بنانے کے لیے ڈیزائن کیا گیا ہے۔",
         image: "/images/ourprograms/november.jpeg",
+        buttonLabel: "ماہانہ منصوبہ دیکھیں",
+      },
+      monthlyPlan5: {
+        title: "دسمبر 2026 کا ماہانہ منصوبہ",
+        body: "دسمبر 2026 کا تعلیمی ماہانہ منصوبہ تعلیمی اہداف، اہم تعلیمی سنگ میل، مطالعہ کی سرگرمیاں اور پیش رفت کے جائزے کا منظم خلاصہ فراہم کرتا ہے۔ یہ منصوبہ مسلسل سیکھنے، مہارتوں کی نشوونما، علم کی ترقی اور ماہ کے دوران قابلِ پیمائش تعلیمی پیش رفت کو مضبوط بنانے کے لیے ڈیزائن کیا گیا ہے۔",
+        image: "/images/ourprograms/december.jpeg",
         buttonLabel: "ماہانہ منصوبہ دیکھیں",
       }
     },
