@@ -31,7 +31,7 @@ function getRelativeIndex(index: number, activeIndex: number, total: number) {
 
 function isInteractiveTarget(target: EventTarget | null) {
   return target instanceof HTMLElement
-    && Boolean(target.closest("a, button, input, textarea, select, label"));
+    && Boolean(target.closest("a, button, input, textarea, select, label, video"));
 }
 
 function useBreakpoint(): Breakpoint {
@@ -85,11 +85,21 @@ export function PublicEventsGlobeCarousel({
   viewDetailsLabel?: string;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [playingIds, setPlayingIds] = useState<Record<string, boolean>>({});
   const breakpoint = useBreakpoint();
   const total = events.length;
   const dragStartXRef = useRef<number | null>(null);
   const dragMovedRef = useRef(false);
   const maxVisibleDots = 7;
+  const activeEvent = events[activeIndex];
+  const isActiveVideoPlaying = Boolean(activeEvent && playingIds[activeEvent.id]);
+
+  const handleVideoPlayChange = useCallback((eventId: string, playing: boolean) => {
+    setPlayingIds((current) => {
+      if (Boolean(current[eventId]) === playing) return current;
+      return { ...current, [eventId]: playing };
+    });
+  }, []);
 
   const goNext = useCallback(() => {
     setActiveIndex((current) => (current + 1) % total);
@@ -100,12 +110,12 @@ export function PublicEventsGlobeCarousel({
   }, [total]);
 
   useEffect(() => {
-    if (total < 2) return;
+    if (total < 2 || isActiveVideoPlaying) return;
     const id = window.setInterval(() => {
       setActiveIndex((current) => (current + 1) % total);
     }, 5500);
     return () => window.clearInterval(id);
-  }, [total]);
+  }, [total, isActiveVideoPlaying]);
 
   if (total === 0) return null;
 
@@ -165,7 +175,7 @@ export function PublicEventsGlobeCarousel({
         onTouchMove={handleTouchMove}
         onTouchEnd={handlePointerUp}
         className={`relative mx-auto w-full max-w-full overflow-hidden [perspective:1400px] sm:[perspective:1800px] ${
-          breakpoint === "mobile" ? "h-[680px] touch-none cursor-grab active:cursor-grabbing" : breakpoint === "tablet" ? "h-[760px] touch-none cursor-grab active:cursor-grabbing" : "h-[840px] touch-none cursor-grab active:cursor-grabbing lg:h-[860px]"
+          breakpoint === "mobile" ? "h-[780px] touch-none cursor-grab active:cursor-grabbing" : breakpoint === "tablet" ? "h-[880px] touch-none cursor-grab active:cursor-grabbing" : "h-[1000px] touch-none cursor-grab active:cursor-grabbing lg:h-[1020px]"
         }`}
       >
         <div
@@ -189,6 +199,9 @@ export function PublicEventsGlobeCarousel({
                 event={event}
                 ctaLabel={viewDetailsLabel}
                 ctaHref={viewDetailsLabel ? `/events/${event.slug}` : undefined}
+                isActive={relative === 0}
+                onVideoPlay={() => handleVideoPlayChange(event.id, true)}
+                onVideoPause={() => handleVideoPlayChange(event.id, false)}
               />
             </div>
           );

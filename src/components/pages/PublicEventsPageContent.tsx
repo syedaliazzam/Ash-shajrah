@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { EventFlyerMedia } from "@/components/events/EventFlyerMedia";
 import { PublicEventRegistrationModal } from "@/components/events/PublicEventRegistrationModal";
 import { Header } from "@/components/layout/Header";
 import { PublicEventsGlobeCarousel } from "@/components/sections/PublicEventsGlobeCarousel";
@@ -114,19 +115,18 @@ function EventSlider({
         <article className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
           <div className="min-w-0 overflow-hidden rounded-[32px] border border-emerald/10 bg-white/90 shadow-[0_24px_70px_rgba(13,59,46,0.08)]">
             <div className="relative flex w-full items-start justify-center overflow-hidden bg-[#fff8ea] p-0">
-              {events[0].imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={events[0].imageUrl}
-                  alt={events[0].title}
-                  className="block w-full max-w-full object-contain"
-                />
-              ) : (
-                <div className="flex h-[320px] w-full items-center justify-center bg-gradient-to-br from-emerald-deep via-emerald to-gold/70 px-6 text-center text-white sm:h-[380px] lg:h-[520px]">
-                  <span className="font-display text-2xl font-bold">{events[0].title}</span>
-                </div>
-              )}
-              <span className="absolute left-5 top-5 rounded-full border border-white bg-white px-4 py-2 text-xs font-semibold text-emerald-deep shadow-md">
+              <EventFlyerMedia
+                src={events[0].imageUrl}
+                alt={events[0].title}
+                imageClassName="block w-full max-w-full object-contain"
+                videoClassName="block max-h-[75vh] w-full max-w-full bg-[#fff8ea] object-contain"
+                fallback={
+                  <div className="flex h-[320px] w-full items-center justify-center bg-gradient-to-br from-emerald-deep via-emerald to-gold/70 px-6 text-center text-white sm:h-[380px] lg:h-[520px]">
+                    <span className="font-display text-2xl font-bold">{events[0].title}</span>
+                  </div>
+                }
+              />
+              <span className="pointer-events-none absolute left-5 top-5 rounded-full border border-white bg-white px-4 py-2 text-xs font-semibold text-emerald-deep shadow-md">
                 {events[0].lifecycle === "current" ? eventMetaText.current : eventMetaText.upcoming}
               </span>
             </div>

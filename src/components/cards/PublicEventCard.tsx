@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { EventFlyerMedia } from "@/components/events/EventFlyerMedia";
 import { FacebookIcon } from "@/components/ui/FacebookIcon";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatEventDate, formatEventFee, formatEventTime, formatPublicEventDates, type PublicEvent } from "@/lib/public-events";
@@ -36,14 +36,19 @@ export function PublicEventCard({
   event,
   ctaLabel,
   ctaHref,
+  isActive = true,
+  onVideoPlay,
+  onVideoPause,
 }: {
   event: PublicEvent;
   ctaLabel?: string;
   ctaHref?: string;
+  isActive?: boolean;
+  onVideoPlay?: () => void;
+  onVideoPause?: () => void;
 }) {
   const { language } = useLanguage();
   const isUrdu = language === "ur";
-  const [imageFailed, setImageFailed] = useState(false);
   const isPhysical = event.eventType === "physical";
   const resolvedLabel = event.ctaLabel || ctaLabel;
   const resolvedHref = event.ctaHref || ctaHref;
@@ -67,20 +72,19 @@ export function PublicEventCard({
         isUrdu ? "text-right font-urdu" : "text-left"
       }`}
     >
-      <div className="relative h-56 w-full overflow-hidden rounded-t-3xl bg-[#fff8ea] sm:h-64">
-        {event.imageUrl && !imageFailed ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={event.imageUrl}
-            alt={event.title}
-            className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]"
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <EventThumbnailFallback />
-        )}
+      <div className="relative h-80 w-full overflow-hidden rounded-t-3xl bg-[#fff8ea] sm:h-[360px] lg:h-[420px]">
+        <EventFlyerMedia
+          src={event.imageUrl}
+          alt={event.title}
+          imageClassName="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]"
+          videoClassName="h-full w-full bg-[#fff8ea] object-contain"
+          isActive={isActive}
+          onVideoPlay={onVideoPlay}
+          onVideoPause={onVideoPause}
+          fallback={<EventThumbnailFallback />}
+        />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-emerald-deep/15 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-        <span className="absolute left-4 top-4 max-w-[calc(100%-2rem)] truncate rounded-full border border-white bg-white px-3 py-1 text-xs font-semibold text-emerald-deep shadow-md" title={formatPublicEventDates(event)}>
+        <span className="pointer-events-none absolute left-4 top-4 max-w-[calc(100%-2rem)] truncate rounded-full border border-white bg-white px-3 py-1 text-xs font-semibold text-emerald-deep shadow-md" title={formatPublicEventDates(event)}>
           {formatPublicEventDates(event)}
         </span>
       </div>

@@ -11,6 +11,7 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import Link from "next/link";
+import { EventFlyerMedia } from "@/components/events/EventFlyerMedia";
 import { FacebookIcon } from "@/components/ui/FacebookIcon";
 import { EVENT_ITEMS } from "@/data/events";
 import {
@@ -40,7 +41,7 @@ function ChevronRight({ className = "h-6 w-6" }: { className?: string }) {
 }
 
 function isInteractiveTarget(target: EventTarget | null) {
-  return target instanceof HTMLElement && Boolean(target.closest("a, button, input, textarea, select, label"));
+  return target instanceof HTMLElement && Boolean(target.closest("a, button, input, textarea, select, label, video"));
 }
 
 function useBreakpoint(): Breakpoint {
@@ -322,12 +323,13 @@ function CurriculumEventDetailsModal({
 
         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
           <div className="relative mx-auto h-[min(52vh,420px)] w-full overflow-hidden rounded-2xl bg-[#fff8ea]">
-            {event.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={event.imageUrl} alt={event.title} className="h-full w-full object-contain p-3" />
-            ) : (
-              <CurriculumEventFallback />
-            )}
+            <EventFlyerMedia
+              src={event.imageUrl}
+              alt={event.title}
+              imageClassName="h-full w-full object-contain p-3"
+              videoClassName="h-full w-full bg-[#fff8ea] object-contain"
+              fallback={<CurriculumEventFallback />}
+            />
           </div>
 
           <div className="mt-5 grid gap-3 rounded-2xl border border-emerald/10 bg-white/55 p-4 text-sm text-emerald-deep sm:grid-cols-2">
@@ -380,7 +382,7 @@ export function CurriculumEventsSlider({
   const [publicPastEvents, setPublicPastEvents] = useState<PublicEvent[]>(() => initialPastEvents || []);
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedEvent, setSelectedEvent] = useState<CurriculumEvent | null>(null);
-  const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
+  const [playingIds, setPlayingIds] = useState<Record<string, boolean>>({});
   const breakpoint = useBreakpoint();
   const dragStartXRef = useRef<number | null>(null);
   const dragMovedRef = useRef(false);
@@ -513,6 +515,15 @@ export function CurriculumEventsSlider({
   }, [curriculumEvents, publicPastEvents, language, isUrdu, text]);
 
   const total = events.length;
+  const activeEvent = events[activeIndex];
+  const isActiveVideoPlaying = Boolean(activeEvent && playingIds[activeEvent.id]);
+
+  const handleVideoPlayChange = useCallback((eventId: string, playing: boolean) => {
+    setPlayingIds((current) => {
+      if (Boolean(current[eventId]) === playing) return current;
+      return { ...current, [eventId]: playing };
+    });
+  }, []);
 
   const goNext = useCallback(() => {
     setActiveIndex((current) => (current + 1) % total);
@@ -523,12 +534,12 @@ export function CurriculumEventsSlider({
   }, [total]);
 
   useEffect(() => {
-    if (total < 2) return;
+    if (total < 2 || isActiveVideoPlaying) return;
     const id = window.setInterval(() => {
       setActiveIndex((current) => (current + 1) % total);
     }, 5200);
     return () => window.clearInterval(id);
-  }, [total]);
+  }, [total, isActiveVideoPlaying]);
 
   if (total === 0) return null;
 
@@ -597,7 +608,7 @@ export function CurriculumEventsSlider({
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handlePointerUp}
-          className="relative mx-auto h-[620px] w-full max-w-full touch-none cursor-grab overflow-hidden [perspective:1400px] active:cursor-grabbing sm:h-[680px] sm:[perspective:1800px] lg:h-[760px]"
+          className="relative mx-auto h-[690px] w-full max-w-full touch-none cursor-grab overflow-hidden [perspective:1400px] active:cursor-grabbing sm:h-[750px] sm:[perspective:1800px] lg:h-[830px]"
         >
           <div
             className="pointer-events-none absolute left-1/2 top-[58%] h-[100px] w-[min(70%,640px)] -translate-x-1/2 rounded-[100%] bg-emerald-deep/10 blur-2xl"
@@ -608,7 +619,6 @@ export function CurriculumEventsSlider({
             const relative = getRelativeIndex(index, activeIndex, total);
             const style = getGlobeCardStyle(relative, breakpoint);
             const isVisible = Math.abs(relative) <= 2;
-            const imageFailed = imageErrors[event.id] === true;
 
             return (
               <div
@@ -625,22 +635,21 @@ export function CurriculumEventsSlider({
                     isUrdu ? "text-right font-urdu" : "text-left"
                   }`}
                 >
-                  <div className="relative h-56 w-full overflow-hidden rounded-t-3xl bg-[#fff8ea] sm:h-64 lg:h-[360px]">
-                    {event.imageUrl && !imageFailed ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={event.imageUrl}
-                        alt={event.title}
-                        className={`h-full w-full ${event.fit === "contain" ? "object-contain p-3" : "object-cover object-top"} transition-transform duration-500 group-hover:scale-[1.03]`}
-                        draggable={false}
-                        onError={() => setImageErrors((current) => ({ ...current, [event.id]: true }))}
-                      />
-                    ) : (
-                      <CurriculumEventFallback />
-                    )}
+                  <div className="relative h-72 w-full overflow-hidden rounded-t-3xl bg-[#fff8ea] sm:h-80 lg:h-[420px]">
+                    <EventFlyerMedia
+                      src={event.imageUrl}
+                      alt={event.title}
+                      imageClassName={`h-full w-full ${event.fit === "contain" ? "object-contain p-3" : "object-cover object-top"} transition-transform duration-500 group-hover:scale-[1.03]`}
+                      videoClassName="h-full w-full bg-[#fff8ea] object-contain"
+                      draggable={false}
+                      isActive={relative === 0}
+                      onVideoPlay={() => handleVideoPlayChange(event.id, true)}
+                      onVideoPause={() => handleVideoPlayChange(event.id, false)}
+                      fallback={<CurriculumEventFallback />}
+                    />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-emerald-deep/10 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
                     {event.dateBadge ? (
-                      <span className="absolute left-4 top-4 max-w-[calc(100%-2rem)] truncate rounded-full border border-white/40 bg-white/90 px-3 py-1 text-xs font-semibold text-emerald-deep shadow-sm" title={event.dateBadge}>
+                      <span className="pointer-events-none absolute left-4 top-4 max-w-[calc(100%-2rem)] truncate rounded-full border border-white/40 bg-white/90 px-3 py-1 text-xs font-semibold text-emerald-deep shadow-sm" title={event.dateBadge}>
                         {event.dateBadge}
                       </span>
                     ) : null}

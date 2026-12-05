@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { EventFlyerMedia } from "@/components/events/EventFlyerMedia";
 import { Header } from "@/components/layout/Header";
 import { useLanguage } from "@/contexts/LanguageContext";
 import {
@@ -74,19 +75,18 @@ export function PublicEventDetailPageContent({ event }: { event: PublicEvent }) 
             <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
               <div className="min-w-0 overflow-hidden rounded-[32px] border border-emerald/10 bg-white/90 shadow-[0_24px_70px_rgba(13,59,46,0.08)]">
                 <div className="relative flex w-full items-start justify-center overflow-hidden bg-[#fff8ea] p-0 sm:p-0 lg:p-0">
-                  {event.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={event.imageUrl}
-                      alt={event.title}
-                      className="block w-full max-w-full object-contain"
-                    />
-                  ) : (
-                    <div className="flex h-[220px] w-full items-center justify-center bg-gradient-to-br from-emerald-deep via-emerald to-gold/70 px-6 text-center text-white sm:h-[260px] lg:h-[360px]">
-                      <span className="font-display text-2xl font-bold">{event.title}</span>
-                    </div>
-                  )}
-                  <span className="absolute left-5 top-5 rounded-full border border-white bg-white px-4 py-2 text-xs font-semibold text-emerald-deep shadow-md">
+                  <EventFlyerMedia
+                    src={event.imageUrl}
+                    alt={event.title}
+                    imageClassName="block w-full max-w-full object-contain"
+                    videoClassName="block max-h-[75vh] w-full max-w-full bg-[#fff8ea] object-contain"
+                    fallback={
+                      <div className="flex h-[220px] w-full items-center justify-center bg-gradient-to-br from-emerald-deep via-emerald to-gold/70 px-6 text-center text-white sm:h-[260px] lg:h-[360px]">
+                        <span className="font-display text-2xl font-bold">{event.title}</span>
+                      </div>
+                    }
+                  />
+                  <span className="pointer-events-none absolute left-5 top-5 rounded-full border border-white bg-white px-4 py-2 text-xs font-semibold text-emerald-deep shadow-md">
                     {badgeLabel}
                   </span>
                 </div>

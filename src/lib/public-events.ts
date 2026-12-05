@@ -442,7 +442,7 @@ export function normalizePublicEvent(
       getValue(item, ["description", "summary", "details", "short_description"])
     ),
     imageUrl: pickString(
-      getValue(item, ["image_url", "imageUrl", "poster_url", "thumbnail_url"])
+      getValue(item, ["image_url", "imageUrl", "poster_url", "thumbnail_url", "flyer_url", "video_url", "media_url"])
     ),
     startAt: pickString(
       getValue(item, ["startAt", "start_at", "start_datetime", "start_date", "starts_at"])
@@ -767,4 +767,20 @@ export function formatPublicEventDates(
       }).format(d)
     )
     .join(", ");
+}
+
+const VIDEO_FILE_EXTENSION_PATTERN = /\.(mp4|webm|ogg|ogv|mov|m4v|avi|mkv|3gp)$/i;
+
+/** Returns true when the given media URL or storage path points to a supported video file. */
+export function isVideoFileUrl(url: string | null | undefined): boolean {
+  if (!url || typeof url !== "string") return false;
+  const cleanUrl = url.trim().toLowerCase().split(/[?#]/)[0];
+  return VIDEO_FILE_EXTENSION_PATTERN.test(cleanUrl);
+}
+
+/** Appends a first-frame media fragment hint so browsers display a video preview thumbnail. */
+export function getVideoPreviewUrl(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.includes("#")) return trimmed;
+  return `${trimmed}#t=0.001`;
 }
