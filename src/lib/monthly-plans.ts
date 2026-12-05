@@ -1,6 +1,17 @@
 import { getPgPool } from "@/lib/postgres";
+import {
+  detectMediaType,
+  isMonthlyPlanVideoUrl,
+  withVideoPreviewFragment,
+  type MediaType,
+} from "@/lib/monthly-plans-media";
 
-export type MediaType = "image" | "video" | "pdf" | "document";
+export {
+  detectMediaType,
+  isMonthlyPlanVideoUrl,
+  withVideoPreviewFragment,
+  type MediaType,
+};
 
 export type MonthlyPlanMediaItem = {
   id: string;
@@ -79,20 +90,6 @@ function deriveSupabaseUrl(): string {
   if (userMatch?.[1]) return `https://${userMatch[1]}.supabase.co`;
 
   return "";
-}
-
-export function detectMediaType(pathOrUrl: string): MediaType {
-  const clean = pathOrUrl.toLowerCase().split("?")[0];
-  if (/\.(mp4|webm|ogg|mov|m4v|avi|mkv)$/i.test(clean)) {
-    return "video";
-  }
-  if (/\.pdf$/i.test(clean)) {
-    return "pdf";
-  }
-  if (/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(clean)) {
-    return "image";
-  }
-  return "document";
 }
 
 export function resolveStorageUrl(pathOrUrl: string, bucket = "ash-shajrah"): string {
@@ -243,8 +240,6 @@ export async function listMonthlyPlansFromDb(): Promise<MonthlyPlansData> {
       if (!cleanPath) return;
 
       const mediaType = detectMediaType(cleanPath);
-      // Skip videos: monthly plans slider shows only images
-      if (mediaType === "video") return;
 
       const url = resolveStorageUrl(cleanPath);
       const title = cleanTitleFromFileName(cleanPath, mediaType);

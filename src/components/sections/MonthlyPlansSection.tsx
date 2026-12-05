@@ -11,6 +11,10 @@ import useEmblaCarousel from "embla-carousel-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useGSAP } from "@/lib/gsap";
 import { scrollReveal } from "@/lib/animations";
+import {
+  isMonthlyPlanVideoUrl,
+  withVideoPreviewFragment,
+} from "@/lib/monthly-plans-media";
 import type { MonthlyPlansData } from "@/lib/monthly-plans";
 
 
@@ -76,6 +80,7 @@ export function MonthlyPlansSection({ initialData = null }: Props) {
     () => !initialData || initialData.allMediaItems.length === 0
   );
   const [modalIndex, setModalIndex] = useState<number | null>(null);
+  const [playingSlideId, setPlayingSlideId] = useState<string | null>(null);
 
   const [isHovered, setIsHovered] = useState(false);
 
@@ -122,7 +127,7 @@ export function MonthlyPlansSection({ initialData = null }: Props) {
     };
   }, [initialData]);
 
-  const items = data.allMediaItems.filter((item) => item.mediaType !== "video");
+  const items = data.allMediaItems;
 
   const [emblaRef, emblaApi] = useEmblaCarousel({
     loop: items.length > 2,
@@ -177,7 +182,7 @@ export function MonthlyPlansSection({ initialData = null }: Props) {
 
   // Auto-run carousel timer (matching other carousels on the site)
   useEffect(() => {
-    if (!emblaApi || items.length <= 1 || modalIndex !== null || isHovered) return;
+    if (!emblaApi || items.length <= 1 || modalIndex !== null || isHovered || playingSlideId !== null) return;
 
     const intervalId = window.setInterval(() => {
       if (emblaApi.canScrollNext()) {
@@ -188,7 +193,18 @@ export function MonthlyPlansSection({ initialData = null }: Props) {
     }, 4500);
 
     return () => window.clearInterval(intervalId);
-  }, [emblaApi, items.length, modalIndex, isHovered]);
+  }, [emblaApi, items.length, modalIndex, isHovered, playingSlideId]);
+
+  // Pause inline slide videos when modal opens
+  useEffect(() => {
+    if (modalIndex === null || !sectionRef.current) return;
+    const slideVideos = sectionRef.current.querySelectorAll<HTMLVideoElement>(
+      "video[data-monthly-slide-video='true']"
+    );
+    slideVideos.forEach((video) => {
+      if (!video.paused) video.pause();
+    });
+  }, [modalIndex]);
 
   // Lock body scroll when modal is open
   useEffect(() => {
@@ -343,6 +359,7 @@ export function MonthlyPlansSection({ initialData = null }: Props) {
           <div className="-ml-3 flex touch-pan-y sm:-ml-4 items-center">
             {items.map((item, index) => {
               const shouldLoad = loadedIndices.has(index);
+              const isVideo = item.mediaType === "video" || isMonthlyPlanVideoUrl(item.url);
 
               return (
                 <div
@@ -359,17 +376,68 @@ export function MonthlyPlansSection({ initialData = null }: Props) {
                         setModalIndex(index);
                       }
                     }}
-                    className="group relative flex aspect-[4/3] w-full cursor-pointer select-none flex-col items-center justify-center overflow-hidden rounded-2xl sm:rounded-3xl border border-emerald/15 bg-[#fff8ea] p-2.5 sm:p-3.5 shadow-md shadow-emerald-deep/5 transition-all duration-300 hover:-translate-y-1 hover:border-emerald/30 hover:shadow-xl focus:outline-none focus-visible:outline-none active:scale-[0.99]"
+                    className="group relative flex aspect-[4/3] w-full cursor-pointer select-none flex-col items-center justify-center overflow-hidden rounded-2xl sm:rounded-3xl border border-emerald/15 bg-[#fff8ea] p-2.5 sm:p-3.5 shadow-md shadow-emerald-deep/5 transition-all duration-300 hover:-translate-y-1 hover:border-emerald/30 hover:shadow-[0_0_24px_rgba(13,59,46,0.16),0_12px_28px_rgba(13,59,46,0.14)] focus:outline-none focus-visible:outline-none active:scale-[0.99]"
                   >
                     {shouldLoad ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={item.url}
-                        alt=""
-                        loading={index < 3 ? "eager" : "lazy"}
-                        decoding="async"
-                        className="h-full w-full object-contain rounded-xl transition-transform duration-500 group-hover:scale-[1.02]"
-                      />
+                      isVideo ? (
+                        <>
+                          <video
+                            data-monthly-slide-video="true"
+                            src={withVideoPreviewFragment(item.url)}
+                            preload="metadata"
+                            controls
+                            playsInline
+                            onPlay={() => setPlayingSlideId(item.id)}
+                            onPause={() =>
+                              setPlayingSlideId((current) =>
+                                current === item.id ? null : current
+                              )
+                            }
+                            onEnded={() =>
+                              setPlayingSlideId((current) =>
+                                current === item.id ? null : current
+                              )
+                            }
+                            onClick={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onTouchStart={(e) => e.stopPropagation()}
+                            className="max-h-full max-w-full w-full object-contain rounded-xl"
+                          />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setModalIndex(index);
+                            }}
+                            aria-label="Open video popup"
+                            className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-emerald/20 bg-white/90 text-emerald-deep shadow-sm transition hover:bg-emerald-deep hover:text-cream"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              className="h-4 w-4"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              aria-hidden
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"
+                              />
+                            </svg>
+                          </button>
+                        </>
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.url}
+                          alt=""
+                          loading={index < 3 ? "eager" : "lazy"}
+                          decoding="async"
+                          className="h-full w-full object-contain rounded-xl transition-transform duration-500 group-hover:scale-[1.02]"
+                        />
+                      )
                     ) : (
                       <div className="flex h-full w-full items-center justify-center rounded-xl bg-emerald/[0.04]">
                         <div className="h-6 w-6 rounded-full border-2 border-emerald/20 border-t-emerald animate-spin" />
@@ -524,14 +592,27 @@ export function MonthlyPlansSection({ initialData = null }: Props) {
               </button>
             </div>
 
-            {/* Media Body: ONLY the pure image, no text details */}
+            {/* Media Body: pure image or video */}
             <div className="relative flex flex-1 items-center justify-center overflow-auto p-3 sm:p-5 bg-[#fff8ea]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={activeModalItem.url}
-                alt=""
-                className="max-h-[78vh] w-auto max-w-full object-contain rounded-xl shadow-lg"
-              />
+              {activeModalItem.mediaType === "video" ||
+              isMonthlyPlanVideoUrl(activeModalItem.url) ? (
+                <video
+                  key={activeModalItem.id}
+                  src={withVideoPreviewFragment(activeModalItem.url)}
+                  preload="metadata"
+                  controls
+                  playsInline
+                  autoPlay
+                  className="max-h-[78vh] w-auto max-w-full object-contain rounded-xl shadow-lg bg-[#fff8ea]"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={activeModalItem.url}
+                  alt=""
+                  className="max-h-[78vh] w-auto max-w-full object-contain rounded-xl shadow-lg"
+                />
+              )}
             </div>
           </div>
         </div>

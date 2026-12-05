@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const VIDEO_FILE_EXTENSION_REGEX = /\.(mp4|webm|ogg|mov|m4v|avi|mkv)(\?.*)?$/i;
+
 function normalizeStoragePath(value: string) {
   const decoded = decodeURIComponent(value.trim());
   const withoutLeadingSlash = decoded.replace(/^\/+/, "");
@@ -45,6 +47,13 @@ export async function GET(request: NextRequest) {
         { error: "Supabase public URL is not configured." },
         { status: 500 }
       );
+    }
+
+    if (
+      VIDEO_FILE_EXTENSION_REGEX.test(rawPath.trim().split("#")[0]) ||
+      VIDEO_FILE_EXTENSION_REGEX.test(fileUrl.split("#")[0])
+    ) {
+      return NextResponse.redirect(fileUrl, 307);
     }
 
     const response = await fetch(fileUrl, {
