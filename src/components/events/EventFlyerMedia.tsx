@@ -17,8 +17,9 @@ type EventFlyerMediaProps = {
 };
 
 /**
- * Renders either an image or an inline HTML5 video player for an event flyer URL,
- * auto-playing active videos (muted for browser compatibility) and notifying sliders.
+ * Renders either an image or an inline HTML5 video player for an event flyer URL.
+ * Auto-plays active videos with unmuted audio whenever permitted by the browser,
+ * and starts unmuted playback on the first user interaction if initially blocked.
  */
 export function EventFlyerMedia({
   src,
@@ -33,9 +34,12 @@ export function EventFlyerMedia({
   fallback,
 }: EventFlyerMediaProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [waitingForGesture, setWaitingForGesture] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onVideoPlayRef = useRef(onVideoPlay);
   const onVideoPauseRef = useRef(onVideoPause);
+  const isProgrammaticPauseRef = useRef(false);
+  const userPausedRef = useRef(false);
 
   useEffect(() => {
     onVideoPlayRef.current = onVideoPlay;
@@ -49,24 +53,73 @@ export function EventFlyerMedia({
     const video = videoRef.current;
     if (!video || !isVideo) return;
 
+    let cancelled = false;
+
+    const startUnmutedPlayback = async () => {
+      video.muted = false;
+      try {
+        await video.play();
+        if (!cancelled) {
+          setWaitingForGesture(false);
+        }
+      } catch {
+        // Browser policy blocked autoplay before user interaction; keep sound unmuted and wait for gesture
+        if (!cancelled) {
+          setWaitingForGesture(true);
+        }
+      }
+    };
+
     if (autoPlay && isActive) {
+      userPausedRef.current = false;
+      video.muted = false;
       if (!video.paused && !video.ended) {
         onVideoPlayRef.current?.();
       } else {
-        const playPromise = video.play();
-        if (playPromise && typeof playPromise.catch === "function") {
-          playPromise.catch(() => {
-            // Browser prevented autoplay without prior interaction
-          });
-        }
+        void startUnmutedPlayback();
       }
     } else if (!isActive) {
       if (!video.paused) {
+        isProgrammaticPauseRef.current = true;
         video.pause();
+        isProgrammaticPauseRef.current = false;
       }
       onVideoPauseRef.current?.();
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [autoPlay, isActive, isVideo, trimmedSrc]);
+
+  useEffect(() => {
+    if (!waitingForGesture || !isActive || !autoPlay || !isVideo) return;
+
+    const unlockAndPlay = (event: Event) => {
+      const video = videoRef.current;
+      if (!video || userPausedRef.current) return;
+      if (event.target instanceof Node && video.contains(event.target)) return;
+      video.muted = false;
+      if (video.paused) {
+        void video
+          .play()
+          .then(() => setWaitingForGesture(false))
+          .catch(() => {});
+      } else {
+        setWaitingForGesture(false);
+      }
+    };
+
+    window.addEventListener("pointerdown", unlockAndPlay, { capture: true });
+    window.addEventListener("keydown", unlockAndPlay, { capture: true });
+    window.addEventListener("touchstart", unlockAndPlay, { capture: true });
+
+    return () => {
+      window.removeEventListener("pointerdown", unlockAndPlay, { capture: true });
+      window.removeEventListener("keydown", unlockAndPlay, { capture: true });
+      window.removeEventListener("touchstart", unlockAndPlay, { capture: true });
+    };
+  }, [waitingForGesture, isActive, autoPlay, isVideo]);
 
   if (!trimmedSrc || failedSrc === trimmedSrc) {
     return <>{fallback}</>;
@@ -78,14 +131,22 @@ export function EventFlyerMedia({
         ref={videoRef}
         src={getVideoPreviewUrl(trimmedSrc)}
         controls
-        muted
         playsInline
         autoPlay={autoPlay && isActive}
         preload={isActive ? "auto" : "metadata"}
         aria-label={alt}
         className={videoClassName}
-        onPlay={() => onVideoPlayRef.current?.()}
-        onPause={() => onVideoPauseRef.current?.()}
+        onPlay={() => {
+          userPausedRef.current = false;
+          setWaitingForGesture(false);
+          onVideoPlayRef.current?.();
+        }}
+        onPause={() => {
+          if (!isProgrammaticPauseRef.current && isActive) {
+            userPausedRef.current = true;
+          }
+          onVideoPauseRef.current?.();
+        }}
         onEnded={() => onVideoPauseRef.current?.()}
         onClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
