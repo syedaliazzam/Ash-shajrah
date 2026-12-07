@@ -18,8 +18,8 @@ type EventFlyerMediaProps = {
 
 /**
  * Renders either an image or an inline HTML5 video player for an event flyer URL.
- * Auto-plays active videos with unmuted audio whenever permitted by the browser,
- * and starts unmuted playback on the first user interaction if initially blocked.
+ * Auto-plays active videos with unmuted audio only when visible in the viewport,
+ * pausing automatically when scrolled out of view or slid away.
  */
 export function EventFlyerMedia({
   src,
@@ -35,6 +35,9 @@ export function EventFlyerMedia({
 }: EventFlyerMediaProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [waitingForGesture, setWaitingForGesture] = useState(false);
+  const [isInView, setIsInView] = useState(
+    () => typeof IntersectionObserver === "undefined"
+  );
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onVideoPlayRef = useRef(onVideoPlay);
   const onVideoPauseRef = useRef(onVideoPause);
@@ -48,6 +51,24 @@ export function EventFlyerMedia({
 
   const trimmedSrc = src?.trim() || "";
   const isVideo = Boolean(trimmedSrc) && isVideoFileUrl(trimmedSrc) && failedSrc !== trimmedSrc;
+  const shouldPlay = autoPlay && isActive && isInView;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !isVideo || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setIsInView(entry.isIntersecting && entry.intersectionRatio >= 0.3);
+      },
+      { threshold: [0, 0.3, 0.6] }
+    );
+
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, [isVideo, trimmedSrc]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -70,7 +91,7 @@ export function EventFlyerMedia({
       }
     };
 
-    if (autoPlay && isActive) {
+    if (shouldPlay) {
       userPausedRef.current = false;
       video.muted = false;
       if (!video.paused && !video.ended) {
@@ -78,7 +99,7 @@ export function EventFlyerMedia({
       } else {
         void startUnmutedPlayback();
       }
-    } else if (!isActive) {
+    } else {
       if (!video.paused) {
         isProgrammaticPauseRef.current = true;
         video.pause();
@@ -90,10 +111,10 @@ export function EventFlyerMedia({
     return () => {
       cancelled = true;
     };
-  }, [autoPlay, isActive, isVideo, trimmedSrc]);
+  }, [shouldPlay, isVideo, trimmedSrc]);
 
   useEffect(() => {
-    if (!waitingForGesture || !isActive || !autoPlay || !isVideo) return;
+    if (!waitingForGesture || !shouldPlay || !isVideo) return;
 
     const unlockAndPlay = (event: Event) => {
       const video = videoRef.current;
@@ -119,7 +140,7 @@ export function EventFlyerMedia({
       window.removeEventListener("keydown", unlockAndPlay, { capture: true });
       window.removeEventListener("touchstart", unlockAndPlay, { capture: true });
     };
-  }, [waitingForGesture, isActive, autoPlay, isVideo]);
+  }, [waitingForGesture, shouldPlay, isVideo]);
 
   if (!trimmedSrc || failedSrc === trimmedSrc) {
     return <>{fallback}</>;
@@ -132,8 +153,7 @@ export function EventFlyerMedia({
         src={getVideoPreviewUrl(trimmedSrc)}
         controls
         playsInline
-        autoPlay={autoPlay && isActive}
-        preload={isActive ? "auto" : "metadata"}
+        preload={shouldPlay ? "auto" : "metadata"}
         aria-label={alt}
         className={videoClassName}
         onPlay={() => {
@@ -142,7 +162,7 @@ export function EventFlyerMedia({
           onVideoPlayRef.current?.();
         }}
         onPause={() => {
-          if (!isProgrammaticPauseRef.current && isActive) {
+          if (!isProgrammaticPauseRef.current && shouldPlay) {
             userPausedRef.current = true;
           }
           onVideoPauseRef.current?.();
