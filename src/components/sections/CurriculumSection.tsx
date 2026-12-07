@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useGSAP } from "@/lib/gsap";
+import { ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { scrollReveal } from "@/lib/animations";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { CurriculumEventsSlider } from "@/components/sections/CurriculumEventsSlider";
@@ -171,6 +171,7 @@ type TableRowItem = {
 };
 
 const LMS_PORTAL_URL = "https://lms.ashshajrah.com/";
+const MAX_VISIBLE_ROW_LINKS = 10;
 
 type PreviewKind = "image" | "video" | "pdf" | "document";
 
@@ -241,6 +242,9 @@ export function CurriculumSection({
   );
   const [previewModal, setPreviewModal] = useState<PreviewModalState | null>(
     null
+  );
+  const [expandedRowIds, setExpandedRowIds] = useState<Record<string, boolean>>(
+    {}
   );
 
   useEffect(() => {
@@ -581,6 +585,13 @@ export function CurriculumSection({
     return [...staticRows, ...additionalRows, ...eventMaterialRows, ...activityRows];
   }, [t.curriculumTable.rows, documents, eventMaterials, activities, isUrdu]);
 
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [expandedRowIds]);
+
   useGSAP(
     () => {
       if (!sectionRef.current || !tableRef.current) return;
@@ -651,6 +662,61 @@ export function CurriculumSection({
 
           <div className="divide-y divide-emerald/10">
             {tableRows.map((row) => {
+              const rowAttachments: Array<{
+                key: string;
+                label: string;
+                href?: string;
+                onClick?: () => void;
+                icon: React.ReactNode;
+              }> = [
+                ...row.documents.map((doc) => ({
+                  key: `doc-${doc.id}`,
+                  label: doc.title,
+                  onClick: () =>
+                    setPreviewModal({
+                      title: doc.title,
+                      url: doc.fileUrl,
+                      kind: inferPreviewKind(doc.fileUrl),
+                    }),
+                  icon: (
+                    <DocumentFileIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
+                  ),
+                })),
+                ...(row.links ?? []).map((link, linkIndex) => ({
+                  key: `link-${linkIndex}`,
+                  label: link.label,
+                  href: link.url,
+                  icon: (
+                    <LinkPillIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
+                  ),
+                })),
+                ...(row.media ?? []).map((mediaItem, itemIndex) => ({
+                  key: `media-${itemIndex}`,
+                  label: mediaItem.originalName,
+                  onClick: () =>
+                    setPreviewModal({
+                      title: mediaItem.originalName,
+                      url: mediaItem.url,
+                      kind: inferPreviewKind(mediaItem.url, mediaItem.fileType),
+                    }),
+                  icon:
+                    mediaItem.fileType === "video" ? (
+                      <VideoPillIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
+                    ) : mediaItem.fileType === "image" ? (
+                      <ImagePillIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
+                    ) : (
+                      <DocumentFileIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
+                    ),
+                })),
+              ];
+
+              const isExpanded = Boolean(expandedRowIds[row.id]);
+              const hasMoreLinks = rowAttachments.length > MAX_VISIBLE_ROW_LINKS;
+              const visibleAttachments =
+                isExpanded || !hasMoreLinks
+                  ? rowAttachments
+                  : rowAttachments.slice(0, MAX_VISIBLE_ROW_LINKS);
+
               return (
                 <article
                   key={row.id}
@@ -687,82 +753,61 @@ export function CurriculumSection({
                       </div>
                     ) : null}
 
-                    {/* Attached Documents List */}
-                    {row.documents && row.documents.length > 0 && (
-                      <div className="mt-3.5 flex flex-wrap gap-2.5">
-                        {row.documents.map((doc) => (
+                    {/* Attached Documents, Event Material Links & Activity Media */}
+                    {visibleAttachments.length > 0 && (
+                      <div className={`${row.description ? "mt-3.5" : ""} flex flex-wrap gap-2.5`}>
+                        {visibleAttachments.map((attachment) => (
                           <CurriculumAttachmentPill
-                            key={doc.id}
+                            key={attachment.key}
+                            href={attachment.href}
+                            onClick={attachment.onClick}
+                            label={attachment.label}
+                            icon={attachment.icon}
+                          />
+                        ))}
+
+                        {hasMoreLinks && (
+                          <button
+                            type="button"
                             onClick={() =>
-                              setPreviewModal({
-                                title: doc.title,
-                                url: doc.fileUrl,
-                                kind: inferPreviewKind(doc.fileUrl),
-                              })
+                              setExpandedRowIds((prev) => ({
+                                ...prev,
+                                [row.id]: !prev[row.id],
+                              }))
                             }
-                            label={doc.title}
-                            icon={
-                              <DocumentFileIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
-                            }
-                          />
-                        ))}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-emerald-deep shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-gold hover:bg-gold/20 hover:shadow-sm ${
+                              isUrdu ? "font-urdu" : ""
+                            }`}
+                          >
+                            <span>
+                              {isExpanded
+                                ? isUrdu
+                                  ? "کم دکھائیں"
+                                  : "Show Less"
+                                : isUrdu
+                                  ? `مزید دیکھیں (${rowAttachments.length - MAX_VISIBLE_ROW_LINKS}+)`
+                                  : `Show More (${rowAttachments.length - MAX_VISIBLE_ROW_LINKS}+)`}
+                            </span>
+                            <svg
+                              viewBox="0 0 24 24"
+                              className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                                isExpanded ? "rotate-180" : ""
+                              }`}
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              aria-hidden
+                            >
+                              <path
+                                d="M6 9l6 6 6-6"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          </button>
+                        )}
                       </div>
                     )}
-
-                    {/* Event Material Links List */}
-                    {row.links && row.links.length > 0 && (
-                      <div className={`${row.description || (row.documents && row.documents.length > 0) ? "mt-3.5" : ""} flex flex-wrap gap-2.5`}>
-                        {row.links.map((link, linkIndex) => (
-                          <CurriculumAttachmentPill
-                            key={`${row.id}-link-${linkIndex}`}
-                            href={link.url}
-                            label={link.label}
-                            icon={
-                              <LinkPillIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
-                            }
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Activity Images, Videos & Attachments */}
-                    {row.media && row.media.length > 0 && (() => {
-                      const hasContentAbove = Boolean(
-                        row.description ||
-                          (row.documents && row.documents.length > 0) ||
-                          (row.links && row.links.length > 0)
-                      );
-
-                      return (
-                        <div className={`${hasContentAbove ? "mt-3.5" : ""} flex flex-wrap gap-2.5`}>
-                          {row.media.map((mediaItem, itemIndex) => (
-                            <CurriculumAttachmentPill
-                              key={`${row.id}-media-${itemIndex}`}
-                              onClick={() =>
-                                setPreviewModal({
-                                  title: mediaItem.originalName,
-                                  url: mediaItem.url,
-                                  kind: inferPreviewKind(
-                                    mediaItem.url,
-                                    mediaItem.fileType
-                                  ),
-                                })
-                              }
-                              label={mediaItem.originalName}
-                              icon={
-                                mediaItem.fileType === "video" ? (
-                                  <VideoPillIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
-                                ) : mediaItem.fileType === "image" ? (
-                                  <ImagePillIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
-                                ) : (
-                                  <DocumentFileIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
-                                )
-                              }
-                            />
-                          ))}
-                        </div>
-                      );
-                    })()}
                   </div>
                 </article>
               );
