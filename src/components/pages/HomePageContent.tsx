@@ -25,7 +25,9 @@ import { UpcomingEventAlert } from "@/components/sections/UpcomingEventAlert";
 import type { PublicEvent } from "@/lib/public-events";
 import type { MonthlyPlansData } from "@/lib/monthly-plans";
 import type { CurriculumEvent } from "@/lib/curriculum-events";
+import type { ActivityItem } from "@/lib/activities";
 import type { EducationalDocument } from "@/lib/educational-documents";
+import type { EventMaterial } from "@/lib/event-materials";
 import type { TrainingSessionVideo } from "@/lib/training-sessions";
 
 export function HomePageContent({
@@ -34,6 +36,8 @@ export function HomePageContent({
   initialMonthlyPlans = null,
   initialCurriculumEvents = [],
   initialEducationalDocuments = [],
+  initialEventMaterials = [],
+  initialActivities = [],
   initialTrainingSessions = [],
 }: {
   initialUpcomingEvent?: PublicEvent | null;
@@ -41,6 +45,8 @@ export function HomePageContent({
   initialMonthlyPlans?: MonthlyPlansData | null;
   initialCurriculumEvents?: CurriculumEvent[];
   initialEducationalDocuments?: EducationalDocument[];
+  initialEventMaterials?: EventMaterial[];
+  initialActivities?: ActivityItem[];
   initialTrainingSessions?: TrainingSessionVideo[];
 }) {
   useEffect(() => {
@@ -78,6 +84,8 @@ export function HomePageContent({
         <CurriculumSection
           initialCurriculumEvents={initialCurriculumEvents}
           initialEducationalDocuments={initialEducationalDocuments}
+          initialEventMaterials={initialEventMaterials}
+          initialActivities={initialActivities}
           initialPastEvents={initialPastEvents}
         />
         <TrainingSessionsSection initialVideos={initialTrainingSessions} />

@@ -5,8 +5,12 @@ import { useGSAP } from "@/lib/gsap";
 import { scrollReveal } from "@/lib/animations";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { CurriculumEventsSlider } from "@/components/sections/CurriculumEventsSlider";
+import { ASH_SHAJRAH_WHATSAPP_URL } from "@/lib/constants";
+import { detectMediaType, withVideoPreviewFragment } from "@/lib/monthly-plans-media";
+import type { ActivityItem, ActivityMediaItem } from "@/lib/activities";
 import type { CurriculumEvent } from "@/lib/curriculum-events";
 import type { EducationalDocument } from "@/lib/educational-documents";
+import type { EventMaterial, EventMaterialLink } from "@/lib/event-materials";
 import type { PublicEvent } from "@/lib/public-events";
 
 function DocumentFileIcon({ className = "h-4 w-4" }: { className?: string }) {
@@ -49,6 +53,104 @@ function ArrowExternalIcon({ className = "h-3.5 w-3.5" }: { className?: string }
   );
 }
 
+function LinkPillIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  );
+}
+
+function ImagePillIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <polyline points="21 15 16 10 5 21" />
+    </svg>
+  );
+}
+
+function VideoPillIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <polygon points="23 7 16 12 23 17 23 7" />
+      <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+    </svg>
+  );
+}
+
+function CurriculumAttachmentPill({
+  href,
+  onClick,
+  label,
+  icon,
+}: {
+  href?: string;
+  onClick?: () => void;
+  label: string;
+  icon: React.ReactNode;
+}) {
+  const className =
+    "group/doc inline-flex items-center gap-2 rounded-xl border border-emerald/20 bg-emerald/5 px-3 py-1.5 text-xs font-semibold text-emerald-deep shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-gold hover:bg-gold/15 hover:text-emerald-deep hover:shadow-sm";
+
+  const inner = (
+    <>
+      {icon}
+      <span className="truncate max-w-[260px] sm:max-w-[340px]">{label}</span>
+      <ArrowExternalIcon className="h-3 w-3 shrink-0 opacity-60 transition-transform group-hover/doc:translate-x-0.5" />
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={className} title={label}>
+        {inner}
+      </button>
+    );
+  }
+
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={className}
+      title={label}
+    >
+      {inner}
+    </a>
+  );
+}
+
 const normalizeCurriculumTitle = (value: string) =>
   value
     .toLowerCase()
@@ -63,16 +165,65 @@ type TableRowItem = {
   area: string;
   description: string;
   documents: EducationalDocument[];
+  links?: EventMaterialLink[];
+  media?: ActivityMediaItem[];
   isCustom?: boolean;
 };
+
+const LMS_PORTAL_URL = "https://lms.ashshajrah.com/";
+
+type PreviewKind = "image" | "video" | "pdf" | "document";
+
+type PreviewModalState = {
+  title: string;
+  url: string;
+  kind: PreviewKind;
+};
+
+function inferPreviewKind(
+  url: string,
+  explicitType?: ActivityMediaItem["fileType"]
+): PreviewKind {
+  if (explicitType === "video") return "video";
+  if (explicitType === "image") return "image";
+
+  let target = url.trim();
+  try {
+    const queryIndex = target.indexOf("?");
+    if (queryIndex >= 0) {
+      const params = new URLSearchParams(target.slice(queryIndex + 1));
+      const pathParam = params.get("path");
+      if (pathParam) target = pathParam;
+    }
+  } catch {
+    // ignore invalid query strings
+  }
+
+  let decoded = target;
+  try {
+    decoded = decodeURIComponent(target);
+  } catch {
+    // keep raw target
+  }
+
+  const detected = detectMediaType(decoded);
+  if (detected === "video" || detected === "image" || detected === "pdf") {
+    return detected;
+  }
+  return "document";
+}
 
 export function CurriculumSection({
   initialCurriculumEvents = [],
   initialEducationalDocuments = [],
+  initialEventMaterials = [],
+  initialActivities = [],
   initialPastEvents = [],
 }: {
   initialCurriculumEvents?: CurriculumEvent[];
   initialEducationalDocuments?: EducationalDocument[];
+  initialEventMaterials?: EventMaterial[];
+  initialActivities?: ActivityItem[];
   initialPastEvents?: PublicEvent[];
 } = {}) {
   const { t, language } = useLanguage();
@@ -81,6 +232,15 @@ export function CurriculumSection({
   const tableRef = useRef<HTMLDivElement>(null);
   const [documents, setDocuments] = useState<EducationalDocument[]>(
     () => initialEducationalDocuments || []
+  );
+  const [eventMaterials, setEventMaterials] = useState<EventMaterial[]>(
+    () => initialEventMaterials || []
+  );
+  const [activities, setActivities] = useState<ActivityItem[]>(
+    () => initialActivities || []
+  );
+  const [previewModal, setPreviewModal] = useState<PreviewModalState | null>(
+    null
   );
 
   useEffect(() => {
@@ -120,6 +280,99 @@ export function CurriculumSection({
       cancelled = true;
     };
   }, [initialEducationalDocuments]);
+
+  useEffect(() => {
+    if (initialEventMaterials && initialEventMaterials.length > 0) {
+      setEventMaterials(initialEventMaterials);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadEventMaterials = async () => {
+      try {
+        const response = await fetch("/api/event-materials", {
+          method: "GET",
+        });
+
+        if (!response.ok) return;
+
+        const payload = await response.json().catch(() => ({}));
+        const rows = Array.isArray((payload as { data?: unknown })?.data)
+          ? ((payload as { data?: EventMaterial[] }).data ?? [])
+          : [];
+
+        if (!cancelled) {
+          setEventMaterials(rows.filter((row) => row?.name));
+        }
+      } catch {
+        if (!cancelled) {
+          setEventMaterials([]);
+        }
+      }
+    };
+
+    void loadEventMaterials();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialEventMaterials]);
+
+  useEffect(() => {
+    if (initialActivities && initialActivities.length > 0) {
+      setActivities(initialActivities);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadActivities = async () => {
+      try {
+        const response = await fetch("/api/activities", {
+          method: "GET",
+        });
+
+        if (!response.ok) return;
+
+        const payload = await response.json().catch(() => ({}));
+        const rows = Array.isArray((payload as { data?: unknown })?.data)
+          ? ((payload as { data?: ActivityItem[] }).data ?? [])
+          : [];
+
+        if (!cancelled) {
+          setActivities(rows.filter((row) => row?.name));
+        }
+      } catch {
+        if (!cancelled) {
+          setActivities([]);
+        }
+      }
+    };
+
+    void loadActivities();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialActivities]);
+
+  useEffect(() => {
+    if (!previewModal) return;
+
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPreviewModal(null);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [previewModal]);
 
   const tableRows = useMemo(() => {
     // 1. Initial core rows from translations with explicit Yearly Planning and Material List
@@ -307,8 +560,26 @@ export function CurriculumSection({
       })
     );
 
-    return [...staticRows, ...additionalRows];
-  }, [t.curriculumTable.rows, documents, isUrdu]);
+    const eventMaterialRows: TableRowItem[] = eventMaterials.map((item) => ({
+      id: `event-material-${item.id}`,
+      area: item.name,
+      description: item.description,
+      documents: [],
+      links: item.links,
+      isCustom: true,
+    }));
+
+    const activityRows: TableRowItem[] = activities.map((item) => ({
+      id: `activity-${item.id}`,
+      area: item.name,
+      description: item.description,
+      documents: [],
+      media: item.media,
+      isCustom: true,
+    }));
+
+    return [...staticRows, ...additionalRows, ...eventMaterialRows, ...activityRows];
+  }, [t.curriculumTable.rows, documents, eventMaterials, activities, isUrdu]);
 
   useGSAP(
     () => {
@@ -406,35 +677,92 @@ export function CurriculumSection({
                     >
                       {t.curriculumTable.headers.description}
                     </p>
-                    <div
-                      className={`text-emerald-deep/80 ${
-                        isUrdu ? "text-base leading-[2.1]" : "text-sm leading-relaxed sm:text-base"
-                      }`}
-                    >
-                      {row.description}
-                    </div>
+                    {row.description ? (
+                      <div
+                        className={`text-emerald-deep/80 ${
+                          isUrdu ? "text-base leading-[2.1]" : "text-sm leading-relaxed sm:text-base"
+                        }`}
+                      >
+                        {row.description}
+                      </div>
+                    ) : null}
 
                     {/* Attached Documents List */}
                     {row.documents && row.documents.length > 0 && (
                       <div className="mt-3.5 flex flex-wrap gap-2.5">
                         {row.documents.map((doc) => (
-                          <a
+                          <CurriculumAttachmentPill
                             key={doc.id}
-                            href={doc.fileUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group/doc inline-flex items-center gap-2 rounded-xl border border-emerald/20 bg-emerald/5 px-3 py-1.5 text-xs font-semibold text-emerald-deep shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-gold hover:bg-gold/15 hover:text-emerald-deep hover:shadow-sm"
-                            title={doc.title}
-                          >
-                            <DocumentFileIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
-                            <span className="truncate max-w-[260px] sm:max-w-[340px]">
-                              {doc.title}
-                            </span>
-                            <ArrowExternalIcon className="h-3 w-3 shrink-0 opacity-60 transition-transform group-hover/doc:translate-x-0.5" />
-                          </a>
+                            onClick={() =>
+                              setPreviewModal({
+                                title: doc.title,
+                                url: doc.fileUrl,
+                                kind: inferPreviewKind(doc.fileUrl),
+                              })
+                            }
+                            label={doc.title}
+                            icon={
+                              <DocumentFileIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
+                            }
+                          />
                         ))}
                       </div>
                     )}
+
+                    {/* Event Material Links List */}
+                    {row.links && row.links.length > 0 && (
+                      <div className={`${row.description || (row.documents && row.documents.length > 0) ? "mt-3.5" : ""} flex flex-wrap gap-2.5`}>
+                        {row.links.map((link, linkIndex) => (
+                          <CurriculumAttachmentPill
+                            key={`${row.id}-link-${linkIndex}`}
+                            href={link.url}
+                            label={link.label}
+                            icon={
+                              <LinkPillIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
+                            }
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Activity Images, Videos & Attachments */}
+                    {row.media && row.media.length > 0 && (() => {
+                      const hasContentAbove = Boolean(
+                        row.description ||
+                          (row.documents && row.documents.length > 0) ||
+                          (row.links && row.links.length > 0)
+                      );
+
+                      return (
+                        <div className={`${hasContentAbove ? "mt-3.5" : ""} flex flex-wrap gap-2.5`}>
+                          {row.media.map((mediaItem, itemIndex) => (
+                            <CurriculumAttachmentPill
+                              key={`${row.id}-media-${itemIndex}`}
+                              onClick={() =>
+                                setPreviewModal({
+                                  title: mediaItem.originalName,
+                                  url: mediaItem.url,
+                                  kind: inferPreviewKind(
+                                    mediaItem.url,
+                                    mediaItem.fileType
+                                  ),
+                                })
+                              }
+                              label={mediaItem.originalName}
+                              icon={
+                                mediaItem.fileType === "video" ? (
+                                  <VideoPillIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
+                                ) : mediaItem.fileType === "image" ? (
+                                  <ImagePillIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
+                                ) : (
+                                  <DocumentFileIcon className="h-4 w-4 shrink-0 text-emerald transition-colors group-hover/doc:text-gold" />
+                                )
+                              }
+                            />
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </article>
               );
@@ -448,6 +776,194 @@ export function CurriculumSection({
           initialPastEvents={initialPastEvents}
         />
       </div>
+
+      {previewModal && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6">
+          <div
+            className="absolute inset-0 bg-emerald-deep/60 backdrop-blur-sm"
+            onClick={() => setPreviewModal(null)}
+            aria-hidden
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            dir={isUrdu ? "rtl" : "ltr"}
+            lang={isUrdu ? "ur" : "en"}
+            className={`relative z-10 flex max-h-[92vh] w-[94vw] max-w-4xl flex-col overflow-hidden rounded-2xl border border-emerald/20 bg-[#fffdf7] shadow-2xl sm:rounded-3xl ${
+              isUrdu ? "font-urdu text-right" : "text-left"
+            }`}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-emerald/15 bg-white/85 px-4 py-3 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold/15 text-emerald-deep">
+                  <DocumentFileIcon className="h-4 w-4" />
+                </span>
+                <span className="truncate text-sm font-bold text-emerald-deep sm:text-base">
+                  {previewModal.title}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPreviewModal(null)}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald/10 text-emerald-deep transition hover:bg-emerald/20"
+                aria-label={isUrdu ? "بند کریں" : "Close"}
+              >
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
+                  <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="relative flex min-h-[460px] flex-1 items-center justify-center overflow-y-auto bg-[#fff8ea] p-4 sm:min-h-[540px] sm:p-8">
+              {/* Blurred Background Preview */}
+              <div
+                className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden p-3 sm:p-5"
+                aria-hidden
+              >
+                {previewModal.kind === "image" ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={previewModal.url}
+                    alt=""
+                    className="h-full w-full scale-[1.02] rounded-xl object-contain opacity-95 blur-[5px]"
+                  />
+                ) : previewModal.kind === "video" ? (
+                  <video
+                    src={withVideoPreviewFragment(previewModal.url)}
+                    preload="metadata"
+                    muted
+                    playsInline
+                    className="h-full w-full scale-[1.02] rounded-xl object-contain opacity-95 blur-[5px]"
+                  />
+                ) : previewModal.kind === "pdf" ? (
+                  <iframe
+                    src={`${previewModal.url}#toolbar=0&navpanes=0&scrollbar=0`}
+                    title={previewModal.title}
+                    className="h-full w-full scale-[1.02] rounded-xl border-0 bg-white opacity-95 blur-[4.5px]"
+                  />
+                ) : (
+                  <div className="mx-auto flex h-[88%] w-[86%] max-w-2xl flex-col gap-4 rounded-2xl border border-emerald/15 bg-white p-8 opacity-95 shadow-lg blur-[4.5px]">
+                    <div className="h-6 w-2/3 rounded-full bg-emerald-deep/20" />
+                    <div className="h-3 w-1/3 rounded-full bg-gold/30" />
+                    <div className="mt-4 space-y-3">
+                      <div className="h-3 w-full rounded-full bg-emerald/15" />
+                      <div className="h-3 w-11/12 rounded-full bg-emerald/15" />
+                      <div className="h-3 w-5/6 rounded-full bg-emerald/15" />
+                      <div className="h-3 w-full rounded-full bg-emerald/15" />
+                      <div className="h-3 w-4/5 rounded-full bg-emerald/15" />
+                    </div>
+                    <div className="mt-4 space-y-3">
+                      <div className="h-3 w-full rounded-full bg-emerald/12" />
+                      <div className="h-3 w-10/12 rounded-full bg-emerald/12" />
+                      <div className="h-3 w-3/4 rounded-full bg-emerald/12" />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Light Protective Tint (keeps background preview clearly recognizable) */}
+              <div
+                className="pointer-events-none absolute inset-0 bg-cream/20"
+                aria-hidden
+              />
+
+              {/* Compact LMS Access & Contact Overlay Card */}
+              <div className="relative z-10 w-full max-w-sm rounded-2xl border border-emerald/15 bg-white/92 p-4 text-center shadow-2xl backdrop-blur-xs sm:p-5">
+                <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full border border-gold/35 bg-gold/10 text-emerald-deep">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-4.5 w-4.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                </div>
+
+                <h3
+                  className={`text-base font-bold text-emerald-deep sm:text-lg ${
+                    isUrdu ? "leading-[1.7]" : "font-display"
+                  }`}
+                >
+                  {isUrdu ? "مکمل دستاویز کے لیے LMS پورٹل" : "LMS Portal Access"}
+                </h3>
+
+                <p
+                  className={`mt-1.5 text-xs text-emerald-deep/85 sm:text-sm ${
+                    isUrdu ? "leading-[1.9]" : "leading-relaxed"
+                  }`}
+                >
+                  {isUrdu
+                    ? "مکمل دستاویز دیکھنے کے لیے براہِ کرم LMS پورٹل وزٹ کریں۔ اگر آپ کے پاس LMS پورٹل تک رسائی نہیں ہے تو براہِ کرم ہم سے رابطہ کریں۔"
+                    : "To view the full document, kindly visit the LMS Portal. If you don't have access to the LMS Portal, kindly contact us."}
+                </p>
+
+                <div className="mt-3.5">
+                  <a
+                    href={LMS_PORTAL_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-emerald px-5 py-2 text-xs font-semibold text-cream shadow-md shadow-emerald/20 transition hover:bg-emerald-light sm:text-sm"
+                  >
+                    <span>{isUrdu ? "LMS پورٹل کھولیں" : "Visit LMS Portal"}</span>
+                    <ArrowExternalIcon className="h-3 w-3" />
+                  </a>
+                </div>
+
+                <div
+                  className={`mt-3.5 rounded-xl border border-emerald/15 bg-cream/80 p-3 text-[11px] text-emerald-deep sm:text-xs ${
+                    isUrdu ? "text-right" : "text-left"
+                  }`}
+                >
+                  <p className="font-bold text-emerald-deep">
+                    {isUrdu ? "رابطہ کی معلومات:" : "Contact Information:"}
+                  </p>
+                  <div className="mt-1.5 space-y-1">
+                    <div>
+                      <span className="font-semibold">{t.footer.contact.whatsapp}: </span>
+                      <a
+                        href={ASH_SHAJRAH_WHATSAPP_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        dir="ltr"
+                        className="inline-block font-medium text-emerald hover:text-gold hover:underline [unicode-bidi:isolate]"
+                      >
+                        {t.footer.contact.whatsappValue}
+                      </a>
+                      <span className="mx-1 text-emerald-deep/40">/</span>
+                      <span dir="ltr" className="inline-block font-medium [unicode-bidi:isolate]">
+                        {t.footer.contact.whatsappValueSecondary}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="font-semibold">{t.footer.contact.email}: </span>
+                      <a
+                        href={`mailto:${t.footer.contact.emailValue}`}
+                        dir="ltr"
+                        className="inline-block font-medium text-emerald hover:text-gold hover:underline [unicode-bidi:isolate]"
+                      >
+                        {t.footer.contact.emailValue}
+                      </a>
+                    </div>
+                    <div>
+                      <span className="font-semibold">{t.footer.contact.office}: </span>
+                      <span className="text-emerald-deep/85">{t.footer.contact.officeValue}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
